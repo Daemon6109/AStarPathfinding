@@ -18,7 +18,8 @@ AStar.__index = AStar
 type AStarInternal = {
 	grid: Grid,
 	openList: Path,
-	closedList: Path
+	closedList: Path,
+	stepCost: ((Node, Node) -> number?)?
 }
 
 --[=[
@@ -27,9 +28,11 @@ type AStarInternal = {
     @within AStar
     @interface AStarProps
     .grid Grid -- The grid to perform pathfinding on.
+    .stepCost ((Node, Node) -> number?)? -- Optional positive finite edge cost; nil blocks the edge. Uses Dijkstra for optimal weighted paths.
 ]=]
 type AStarProps = {
-	grid: Grid
+	grid: Grid,
+	stepCost: ((Node, Node) -> number?)?
 }
 
 --[=[
@@ -48,6 +51,7 @@ type AStarProps = {
 function AStar.new(props: AStarProps): AStar
 	local self = setmetatable({}, AStar)
 	self.grid = props.grid
+	self.stepCost = props.stepCost
 	self.openList = {}
 	self.closedList = {}
 	return (self :: any) :: AStar
@@ -82,7 +86,7 @@ function AStar.findPath(self: AStarInternal, startX: number, startY: number, end
 
 	-- Reset start node values
 	startNode.gCost = 0
-	startNode.hCost = getHeuristic(startNode, endNode)
+	startNode.hCost = if self.stepCost then 0 else getHeuristic(startNode, endNode)
 	startNode.parent = nil
 
 	table.insert(self.openList, startNode)
@@ -93,7 +97,7 @@ function AStar.findPath(self: AStarInternal, startX: number, startY: number, end
 
 	while #self.openList > 0 do
 		iterations += 1
-		if iterations > MAX_ITERATIONS then
+		if not self.stepCost and iterations > MAX_ITERATIONS then
 			print(
 				string.format(
 					"A* path finding exceeded maximum iterations (%d) from (%d, %d) to (%d, %d)",
@@ -150,10 +154,12 @@ function AStar.findPath(self: AStarInternal, startX: number, startY: number, end
 		local neighbors = self.grid:getNeighbors(currentNode)
 		for _, neighbor in neighbors do
 			if not containsNode(self.closedList, neighbor) then
-				local tentativeGCost = currentNode.gCost + 1
+				local cost = if self.stepCost then self.stepCost(currentNode, neighbor) else 1
+				if type(cost) ~= "number" or cost ~= cost or cost <= 0 or cost == math.huge then continue end
+				local tentativeGCost = currentNode.gCost + cost
 				if not containsNode(self.openList, neighbor) or tentativeGCost < neighbor.gCost then
 					neighbor.gCost = tentativeGCost
-					neighbor.hCost = getHeuristic(neighbor, endNode)
+					neighbor.hCost = if self.stepCost then 0 else getHeuristic(neighbor, endNode)
 					neighbor.parent = currentNode
 
 					if not containsNode(self.openList, neighbor) then

@@ -19,7 +19,8 @@ export interface AStar {
 }
 export interface NodeProps { x: number; y: number; walkable: boolean }
 export interface GridProps { width: number; height: number; blockProbability: number }
-export interface AStarProps { grid: Grid }
+/** stepCost enables optimal weighted routing (zero heuristic). Return undefined to block an edge. */
+export interface AStarProps { grid: Grid; stepCost?: (from: Node, to: Node) => number | undefined }
 export declare const version: { major: number; minor: number; patch: number };
 export declare function Node(props: NodeProps): Node;
 export declare function Grid(props: GridProps): Grid;
