@@ -6,7 +6,16 @@ type Node = Types.Node
 type Path = Types.Path
 
 local containsNode = require("../Utils/containsNode")
-local getHeuristic = require("../Utils/getHeuristic")
+local GridClass = require("./Grid")
+
+-- Coordinate distance is safe only for the built-in adjacent-neighbor grid.
+-- Custom grids may contain shortcuts and therefore need a zero heuristic.
+local function pathHeuristic(grid: Grid, node: Node, endNode: Node): number
+	if grid.getNeighbors == GridClass.getNeighbors then
+		return math.max(math.abs(node.x - endNode.x), math.abs(node.y - endNode.y))
+	end
+	return 0
+end
 
 --[=[
     AStar represents an A* pathfinding algorithm that operates on a grid of nodes.
@@ -86,7 +95,7 @@ function AStar.findPath(self: AStarInternal, startX: number, startY: number, end
 
 	-- Reset start node values
 	startNode.gCost = 0
-	startNode.hCost = if self.stepCost then 0 else getHeuristic(startNode, endNode)
+	startNode.hCost = if self.stepCost then 0 else pathHeuristic(self.grid, startNode, endNode)
 	startNode.parent = nil
 
 	table.insert(self.openList, startNode)
@@ -159,7 +168,7 @@ function AStar.findPath(self: AStarInternal, startX: number, startY: number, end
 				local tentativeGCost = currentNode.gCost + cost
 				if not containsNode(self.openList, neighbor) or tentativeGCost < neighbor.gCost then
 					neighbor.gCost = tentativeGCost
-					neighbor.hCost = if self.stepCost then 0 else getHeuristic(neighbor, endNode)
+					neighbor.hCost = if self.stepCost then 0 else pathHeuristic(self.grid, neighbor, endNode)
 					neighbor.parent = currentNode
 
 					if not containsNode(self.openList, neighbor) then
